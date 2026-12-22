@@ -14,7 +14,8 @@ async function run() {
     host: env.db.host,
     port: env.db.port,
     user: env.db.user,
-    password: env.db.password
+    password: env.db.password,
+    allowPublicKeyRetrieval: env.db.allowPublicKeyRetrieval
   })
 
   await root.query(
@@ -32,7 +33,8 @@ async function run() {
     user: env.db.user,
     password: env.db.password,
     database: env.db.name,
-    multipleStatements: true
+    multipleStatements: true,
+    allowPublicKeyRetrieval: env.db.allowPublicKeyRetrieval
   })
 
   await connection.query(sql)

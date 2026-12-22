@@ -6,6 +6,9 @@ export const sequelize = new Sequelize(env.db.name, env.db.user, env.db.password
   port: env.db.port,
   dialect: 'mysql',
   logging: env.db.logging ? console.log : false,
+  dialectOptions: {
+    allowPublicKeyRetrieval: env.db.allowPublicKeyRetrieval
+  },
   define: {
     underscored: true
   },
