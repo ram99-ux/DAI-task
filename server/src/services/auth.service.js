@@ -360,6 +360,10 @@ export async function refresh(presentedToken) {
   }
 }
 
+export function logoutAll(userId) {
+  return RefreshToken.destroy({ where: { userId: userId } })
+}
+
 export async function logout(presentedToken) {
   if (!presentedToken) return
 

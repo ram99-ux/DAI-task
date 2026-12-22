@@ -91,6 +91,16 @@ export const refresh = asyncHandler(async function (req, res) {
   }
 })
 
+export const logoutAll = asyncHandler(async function (req, res) {
+  const revoked = await authService.logoutAll(req.user.id)
+  clearRefreshCookie(res)
+
+  return sendSuccess(res, {
+    message: 'Signed out of every device',
+    data: { sessionsRevoked: revoked }
+  })
+})
+
 export const logout = asyncHandler(async function (req, res) {
   await authService.logout(readRefreshCookie(req))
   clearRefreshCookie(res)

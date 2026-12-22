@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { validate } from '../middlewares/validate.js'
+import { authenticate } from '../middlewares/authenticate.js'
 import { authRateLimiter, sessionRateLimiter } from '../middlewares/rateLimiter.js'
 import * as authController from '../controllers/auth.controller.js'
 import {
@@ -32,3 +33,4 @@ authRouter.post(
 
 authRouter.post('/refresh', sessionRateLimiter, authController.refresh)
 authRouter.post('/logout', sessionRateLimiter, authController.logout)
+authRouter.post('/logout-all', sessionRateLimiter, authenticate, authController.logoutAll)
