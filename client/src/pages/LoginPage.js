@@ -8,6 +8,7 @@ import { getErrorMessage, getFieldErrors } from '../utils/errors'
 import Field from '../components/Field'
 import Alert from '../components/Alert'
 import Captcha from '../components/Captcha'
+import AuthShell from '../components/AuthShell'
 
 export default function LoginPage() {
   const navigate = useNavigate()
@@ -55,50 +56,50 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="auth-screen">
-      <div className="card auth-card">
-        <div className="card-body">
-          <h2>Sign in to TaskFlow</h2>
-          <p className="page-subtitle">We will email you a 6-digit code after this step.</p>
+    <AuthShell
+      lede="Plan, assign and track your team's work."
+      steps={['Password and captcha', 'Email code']}
+      current={1}
+    >
+      <h2>Sign in</h2>
+      <p className="page-subtitle">Enter your password to get a code by email.</p>
 
-          <Alert kind="error">{formError}</Alert>
+      <Alert kind="error">{formError}</Alert>
 
-          <form onSubmit={handleSubmit(onSubmit)} noValidate>
-            <Field label="Email" error={errors.email && errors.email.message}>
-              <input
-                className={errors.email ? 'input has-error' : 'input'}
-                type="email"
-                autoComplete="email"
-                {...register('email')}
-              />
-            </Field>
+      <form onSubmit={handleSubmit(onSubmit)} noValidate>
+        <Field label="Email" error={errors.email && errors.email.message}>
+          <input
+            className={errors.email ? 'input has-error' : 'input'}
+            type="email"
+            autoComplete="email"
+            {...register('email')}
+          />
+        </Field>
 
-            <Field label="Password" error={errors.password && errors.password.message}>
-              <input
-                className={errors.password ? 'input has-error' : 'input'}
-                type="password"
-                autoComplete="current-password"
-                {...register('password')}
-              />
-            </Field>
+        <Field label="Password" error={errors.password && errors.password.message}>
+          <input
+            className={errors.password ? 'input has-error' : 'input'}
+            type="password"
+            autoComplete="current-password"
+            {...register('password')}
+          />
+        </Field>
 
-            <Field label="Captcha" error={captchaError}>
-              <Captcha onChange={setCaptchaToken} resetKey={captchaKey} />
-            </Field>
+        <Field label="Captcha" error={captchaError}>
+          <Captcha onChange={setCaptchaToken} resetKey={captchaKey} />
+        </Field>
 
-            <button type="submit" className="btn btn-block" disabled={isSubmitting}>
-              {isSubmitting ? 'Checking...' : 'Continue'}
-            </button>
-          </form>
+        <button type="submit" className="btn btn-block" disabled={isSubmitting}>
+          {isSubmitting ? 'Checking...' : 'Continue'}
+        </button>
+      </form>
 
-          <p className="muted auth-foot">
-            <Link to="/forgot-password">Forgot your password?</Link>
-          </p>
-          <p className="muted auth-foot">
-            No account yet? <Link to="/register">Create one</Link>
-          </p>
-        </div>
-      </div>
-    </div>
+      <p className="muted auth-foot">
+        <Link to="/forgot-password">Forgot your password?</Link>
+      </p>
+      <p className="muted auth-foot">
+        No account yet? <Link to="/register">Create one</Link>
+      </p>
+    </AuthShell>
   )
 }

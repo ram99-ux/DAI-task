@@ -67,7 +67,7 @@ export default function ProfilePage() {
         <div>
           <h1>Profile</h1>
           <p className="page-subtitle">
-            {user.email} · {user.role}
+            Signed in as {user.email}, {user.role === 'admin' ? 'admin' : 'member'}
           </p>
         </div>
       </div>

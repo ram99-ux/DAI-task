@@ -8,6 +8,7 @@ import { getErrorMessage } from '../utils/errors'
 import { useCountdown } from '../hooks/useCountdown'
 import Field from '../components/Field'
 import Alert from '../components/Alert'
+import AuthShell from '../components/AuthShell'
 
 export default function VerifyEmailPage() {
   const navigate = useNavigate()
@@ -61,48 +62,48 @@ export default function VerifyEmailPage() {
   }
 
   return (
-    <div className="auth-screen">
-      <div className="card auth-card">
-        <div className="card-body">
-          <h2>Check your email</h2>
-          <p className="page-subtitle">
-            We sent a 6-digit code to <strong>{email}</strong>. It expires in 5 minutes.
-          </p>
+    <AuthShell
+      lede="Plan, assign and track your team's work."
+      steps={['Your details', 'Email code']}
+      current={2}
+    >
+      <h2>Confirm your email</h2>
+      <p className="page-subtitle">
+        We sent a 6-digit code to <strong>{email}</strong>. It expires in 5 minutes.
+      </p>
 
-          <Alert kind="error">{formError}</Alert>
-          <Alert kind="success">{notice}</Alert>
+      <Alert kind="error">{formError}</Alert>
+      <Alert kind="success">{notice}</Alert>
 
-          <form onSubmit={handleSubmit(onSubmit)} noValidate>
-            <Field label="Verification code" error={errors.otp && errors.otp.message}>
-              <input
-                className={errors.otp ? 'input has-error' : 'input'}
-                type="text"
-                inputMode="numeric"
-                maxLength={6}
-                autoComplete="one-time-code"
-                {...register('otp')}
-              />
-            </Field>
+      <form onSubmit={handleSubmit(onSubmit)} noValidate>
+        <Field label="Verification code" error={errors.otp && errors.otp.message}>
+          <input
+            className={errors.otp ? 'input has-error' : 'input'}
+            type="text"
+            inputMode="numeric"
+            maxLength={6}
+            autoComplete="one-time-code"
+            {...register('otp')}
+          />
+        </Field>
 
-            <button type="submit" className="btn btn-block" disabled={isSubmitting}>
-              {isSubmitting ? 'Verifying...' : 'Verify email'}
-            </button>
-          </form>
+        <button type="submit" className="btn btn-block" disabled={isSubmitting}>
+          {isSubmitting ? 'Verifying...' : 'Verify email'}
+        </button>
+      </form>
 
-          <button
-            type="button"
-            className="btn btn-ghost btn-block"
-            onClick={onResend}
-            disabled={isWaiting}
-          >
-            {isWaiting ? 'Resend code in ' + remaining + 's' : 'Resend code'}
-          </button>
+      <button
+        type="button"
+        className="btn btn-ghost btn-block"
+        onClick={onResend}
+        disabled={isWaiting}
+      >
+        {isWaiting ? 'Resend code in ' + remaining + 's' : 'Resend code'}
+      </button>
 
-          <p className="muted auth-foot">
-            Wrong address? <Link to="/register">Register again</Link>
-          </p>
-        </div>
-      </div>
-    </div>
+      <p className="muted auth-foot">
+        Wrong address? <Link to="/register">Register again</Link>
+      </p>
+    </AuthShell>
   )
 }

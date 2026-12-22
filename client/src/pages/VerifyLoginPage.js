@@ -9,6 +9,7 @@ import { useAuth } from '../hooks/useAuth'
 import { useCountdown } from '../hooks/useCountdown'
 import Field from '../components/Field'
 import Alert from '../components/Alert'
+import AuthShell from '../components/AuthShell'
 
 export default function VerifyLoginPage() {
   const navigate = useNavigate()
@@ -80,54 +81,54 @@ export default function VerifyLoginPage() {
   }
 
   return (
-    <div className="auth-screen">
-      <div className="card auth-card">
-        <div className="card-body">
-          <h2>One more step</h2>
-          <p className="page-subtitle">
-            We sent a 6-digit code to <strong>{email}</strong>. It expires in 5 minutes.
-          </p>
+    <AuthShell
+      lede="Plan, assign and track your team's work."
+      steps={['Password and captcha', 'Email code']}
+      current={2}
+    >
+      <h2>Enter your login code</h2>
+      <p className="page-subtitle">
+        We sent a 6-digit code to <strong>{email}</strong>. It expires in 5 minutes.
+      </p>
 
-          <Alert kind="error">{formError}</Alert>
-          <Alert kind="success">{notice}</Alert>
+      <Alert kind="error">{formError}</Alert>
+      <Alert kind="success">{notice}</Alert>
 
-          <form onSubmit={handleSubmit(onSubmit)} noValidate>
-            <Field label="Login code" error={errors.otp && errors.otp.message}>
-              <input
-                className={errors.otp ? 'input has-error' : 'input'}
-                type="text"
-                inputMode="numeric"
-                maxLength={6}
-                autoComplete="one-time-code"
-                {...register('otp')}
-              />
-            </Field>
+      <form onSubmit={handleSubmit(onSubmit)} noValidate>
+        <Field label="Login code" error={errors.otp && errors.otp.message}>
+          <input
+            className={errors.otp ? 'input has-error' : 'input'}
+            type="text"
+            inputMode="numeric"
+            maxLength={6}
+            autoComplete="one-time-code"
+            {...register('otp')}
+          />
+        </Field>
 
-            <button type="submit" className="btn btn-block" disabled={isSubmitting}>
-              {isSubmitting ? 'Verifying...' : 'Sign in'}
-            </button>
-          </form>
+        <button type="submit" className="btn btn-block" disabled={isSubmitting}>
+          {isSubmitting ? 'Verifying...' : 'Sign in'}
+        </button>
+      </form>
 
-          <button
-            type="button"
-            className="btn btn-ghost btn-block"
-            onClick={onResend}
-            disabled={isWaiting}
-          >
-            {isWaiting ? 'Resend code in ' + remaining + 's' : 'Resend code'}
-          </button>
+      <button
+        type="button"
+        className="btn btn-ghost btn-block"
+        onClick={onResend}
+        disabled={isWaiting}
+      >
+        {isWaiting ? 'Resend code in ' + remaining + 's' : 'Resend code'}
+      </button>
 
-          <button
-            type="button"
-            className="btn btn-ghost btn-block"
-            onClick={function () {
-              backToLogin('')
-            }}
-          >
-            Start over
-          </button>
-        </div>
-      </div>
-    </div>
+      <button
+        type="button"
+        className="btn btn-ghost btn-block"
+        onClick={function () {
+          backToLogin('')
+        }}
+      >
+        Start over
+      </button>
+    </AuthShell>
   )
 }

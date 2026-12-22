@@ -15,7 +15,7 @@ export default function Pagination({ page, totalPages, total, onChange }) {
       </button>
 
       <span className="muted">
-        Page {page} of {totalPages} · {total} tasks
+        Page {page} of {totalPages}, {total} tasks in all
       </span>
 
       <button

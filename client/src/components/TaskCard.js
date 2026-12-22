@@ -1,40 +1,58 @@
 import { memo } from 'react'
 import { STATUS_LABELS, PRIORITY_LABELS, formatDate, isOverdue } from '../utils/format'
 
+const STATUS_MARKS = {
+  todo: '\u25a2',
+  in_progress: '\u25e7',
+  done: '\u25a0'
+}
+
 function TaskCard({ task, canEdit, canDelete, onEdit, onDelete }) {
   const overdue = isOverdue(task)
+  const done = task.status === 'done'
+
+  let className = 'task-card'
+  if (overdue) className += ' is-overdue'
+  if (done) className += ' is-done'
 
   return (
-    <article className={overdue ? 'card task-card is-overdue' : 'card task-card'}>
-      <div className="card-body">
-        <div className="task-top">
-          <h3 className="task-title">{task.title}</h3>
+    <article className={className}>
+      <span className="task-mark" title={STATUS_LABELS[task.status]} aria-hidden="true">
+        {STATUS_MARKS[task.status]}
+      </span>
 
-          <div className="row">
-            <span className={'badge badge-' + task.status}>{STATUS_LABELS[task.status]}</span>
-            <span className={'badge badge-' + task.priority}>{PRIORITY_LABELS[task.priority]}</span>
-          </div>
-        </div>
+      <div className="task-body">
+        <h3 className="task-title">{task.title}</h3>
 
-        {task.description ? <p className="muted">{task.description}</p> : null}
+        {task.description ? <p className="task-note">{task.description}</p> : null}
 
         <dl className="task-meta">
           <div>
-            <dt>Assignee</dt>
-            <dd>{task.assignee ? task.assignee.name : '--'}</dd>
+            <dt>Status</dt>
+            <dd>{STATUS_LABELS[task.status]}</dd>
+          </div>
+          <div>
+            <dt>Assigned to</dt>
+            <dd>{task.assignee ? task.assignee.name : 'Nobody'}</dd>
           </div>
           <div>
             <dt>Created by</dt>
-            <dd>{task.createdBy ? task.createdBy.name : '--'}</dd>
+            <dd>{task.createdBy ? task.createdBy.name : 'Unknown'}</dd>
           </div>
           <div>
             <dt>Due</dt>
             <dd>
-              {formatDate(task.dueDate)}
-              {overdue ? <span className="overdue-tag">Overdue</span> : null}
+              {task.dueDate ? formatDate(task.dueDate) : 'No date'}
+              {overdue ? <span className="overdue-tag"> Overdue</span> : null}
             </dd>
           </div>
         </dl>
+      </div>
+
+      <div className="task-side">
+        <span className={'badge badge-' + task.priority}>
+          {PRIORITY_LABELS[task.priority]}
+        </span>
 
         <div className="task-actions">
           {canEdit ? (
@@ -52,7 +70,7 @@ function TaskCard({ task, canEdit, canDelete, onEdit, onDelete }) {
           {canDelete ? (
             <button
               type="button"
-              className="btn btn-danger"
+              className="btn btn-ghost"
               onClick={function () {
                 onDelete(task)
               }}

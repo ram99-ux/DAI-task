@@ -8,6 +8,7 @@ import { getErrorMessage } from '../utils/errors'
 import Field from '../components/Field'
 import Alert from '../components/Alert'
 import Captcha from '../components/Captcha'
+import AuthShell from '../components/AuthShell'
 
 export default function ForgotPasswordPage() {
   const navigate = useNavigate()
@@ -44,40 +45,40 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="auth-screen">
-      <div className="card auth-card">
-        <div className="card-body">
-          <h2>Reset your password</h2>
-          <p className="page-subtitle">
-            Enter your email and we will send a 6-digit reset code.
-          </p>
+    <AuthShell
+      lede="Plan, assign and track your team's work."
+      steps={['Your email', 'Code and new password']}
+      current={1}
+    >
+      <h2>Reset your password</h2>
+      <p className="page-subtitle">
+        We will send a 6-digit code to your email.
+      </p>
 
-          <Alert kind="error">{formError}</Alert>
+      <Alert kind="error">{formError}</Alert>
 
-          <form onSubmit={handleSubmit(onSubmit)} noValidate>
-            <Field label="Email" error={errors.email && errors.email.message}>
-              <input
-                className={errors.email ? 'input has-error' : 'input'}
-                type="email"
-                autoComplete="email"
-                {...register('email')}
-              />
-            </Field>
+      <form onSubmit={handleSubmit(onSubmit)} noValidate>
+        <Field label="Email" error={errors.email && errors.email.message}>
+          <input
+            className={errors.email ? 'input has-error' : 'input'}
+            type="email"
+            autoComplete="email"
+            {...register('email')}
+          />
+        </Field>
 
-            <Field label="Captcha" error={captchaError}>
-              <Captcha onChange={setCaptchaToken} resetKey={captchaKey} />
-            </Field>
+        <Field label="Captcha" error={captchaError}>
+          <Captcha onChange={setCaptchaToken} resetKey={captchaKey} />
+        </Field>
 
-            <button type="submit" className="btn btn-block" disabled={isSubmitting}>
-              {isSubmitting ? 'Sending...' : 'Send reset code'}
-            </button>
-          </form>
+        <button type="submit" className="btn btn-block" disabled={isSubmitting}>
+          {isSubmitting ? 'Sending...' : 'Send reset code'}
+        </button>
+      </form>
 
-          <p className="muted auth-foot">
-            Remembered it? <Link to="/login">Back to sign in</Link>
-          </p>
-        </div>
-      </div>
-    </div>
+      <p className="muted auth-foot">
+        Remembered it? <Link to="/login">Back to sign in</Link>
+      </p>
+    </AuthShell>
   )
 }
