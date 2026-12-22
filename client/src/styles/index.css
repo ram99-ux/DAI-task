@@ -852,6 +852,9 @@ a:hover {
 
 .bell {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 32px;
   height: 32px;
   background: none;
@@ -859,8 +862,17 @@ a:hover {
   border-radius: var(--radius);
   cursor: pointer;
   color: var(--ink-soft);
-  font-size: 0.6rem;
   line-height: 1;
+}
+
+.bell:hover {
+  color: var(--ink);
+}
+
+.bell-icon {
+  width: 17px;
+  height: 17px;
+  display: block;
 }
 
 .bell:hover {

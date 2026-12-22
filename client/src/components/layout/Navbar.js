@@ -16,7 +16,7 @@ export default function Navbar() {
     <header className="navbar">
       <div className="navbar-inner">
         <Link to="/" className="brand">
-          TaskFlow
+          DAI Task Assigner
         </Link>
 
         <nav className="nav-links">
