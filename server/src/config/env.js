@@ -46,7 +46,8 @@ export const env = {
     name: text('DB_NAME', 'taskflow'),
     user: text('DB_USER', 'root'),
     password: text('DB_PASSWORD', ''),
-    logging: bool('DB_LOGGING', false)
+    logging: bool('DB_LOGGING', false),
+    allowPublicKeyRetrieval: bool('DB_ALLOW_PUBLIC_KEY_RETRIEVAL', false)
   },
 
   bcryptRounds: num('BCRYPT_ROUNDS', 12),
