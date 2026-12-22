@@ -45,6 +45,10 @@ CREATE TABLE IF NOT EXISTS `otps` (
   `id`          INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `user_id`     INT UNSIGNED NOT NULL,
   `purpose`     ENUM('register','login') NOT NULL,
+  -- Section 2.3: ties the OTP step of login back to the password step.
+  -- Issued by POST /login and required again by POST /verify-login, so the
+  -- password check cannot be skipped by asking for an OTP directly.
+  `challenge_id` CHAR(64)    NOT NULL,
   -- Section 2.1: the 6-digit code is stored hashed, never in plain text
   `code_hash`   VARCHAR(255) NOT NULL,
   -- Section 2.1: expires in 5 minutes
@@ -58,6 +62,7 @@ CREATE TABLE IF NOT EXISTS `otps` (
                              ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `otps_user_id_purpose_idx` (`user_id`, `purpose`),
+  KEY `otps_challenge_id_idx` (`challenge_id`),
   CONSTRAINT `fk_otps_user`
     FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
     ON DELETE CASCADE ON UPDATE CASCADE

@@ -7,6 +7,10 @@ export function generateOtpCode() {
   return String(number).padStart(6, '0')
 }
 
+export function generateChallengeId() {
+  return crypto.randomBytes(32).toString('hex')
+}
+
 export function hashOtpCode(code) {
   return bcrypt.hash(code, env.bcryptRounds)
 }
