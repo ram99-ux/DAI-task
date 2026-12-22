@@ -1,6 +1,7 @@
 import { env } from './config/env.js'
 import { createApp } from './app.js'
 import { connectDatabase, sequelize } from './config/database.js'
+import { seedAdmin } from './db/seedAdmin.js'
 import './models/index.js'
 
 async function start() {
@@ -9,6 +10,14 @@ async function start() {
     console.info('[db] connected to mysql://' + env.db.host + ':' + env.db.port + '/' + env.db.name)
   } catch (error) {
     console.error('[db] connection failed:', error.message)
+    process.exit(1)
+  }
+
+  try {
+    await seedAdmin()
+  } catch (error) {
+    console.error('[seed] failed:', error.message)
+    console.error('[seed] if the tables are missing, run "npm run db:schema" first')
     process.exit(1)
   }
 
