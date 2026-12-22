@@ -3,7 +3,8 @@ import { sequelize } from '../config/database.js'
 
 export const OTP_PURPOSE = {
   REGISTER: 'register',
-  LOGIN: 'login'
+  LOGIN: 'login',
+  RESET: 'reset'
 }
 
 export class Otp extends Model {
@@ -25,7 +26,7 @@ Otp.init(
       field: 'user_id'
     },
     purpose: {
-      type: DataTypes.ENUM('register', 'login'),
+      type: DataTypes.ENUM('register', 'login', 'reset'),
       allowNull: false
     },
     challengeId: {

@@ -8,7 +8,9 @@ import {
   verifyEmailSchema,
   resendOtpSchema,
   loginSchema,
-  verifyLoginSchema
+  verifyLoginSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema
 } from '../validators/auth.validator.js'
 
 export const authRouter = Router()
@@ -29,6 +31,19 @@ authRouter.post(
   authRateLimiter,
   validate(verifyLoginSchema),
   authController.verifyLogin
+)
+
+authRouter.post(
+  '/forgot-password',
+  authRateLimiter,
+  validate(forgotPasswordSchema),
+  authController.forgotPassword
+)
+authRouter.post(
+  '/reset-password',
+  authRateLimiter,
+  validate(resetPasswordSchema),
+  authController.resetPassword
 )
 
 authRouter.post('/refresh', sessionRateLimiter, authController.refresh)
