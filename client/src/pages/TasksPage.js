@@ -5,13 +5,13 @@ import { useDebounce } from '../hooks/useDebounce'
 import { useAuth } from '../hooks/useAuth'
 import { deleteTask } from '../api/task.api'
 import { getErrorMessage } from '../utils/errors'
-import { STATUS_LABELS, PRIORITY_LABELS, formatDate, isOverdue } from '../utils/format'
 import PageLoader from '../components/PageLoader'
 import EmptyState from '../components/EmptyState'
 import ErrorState from '../components/ErrorState'
 import Pagination from '../components/Pagination'
 import ConfirmDialog from '../components/ConfirmDialog'
 import TaskFormDialog from '../components/TaskFormDialog'
+import TaskCard from '../components/TaskCard'
 import Alert from '../components/Alert'
 
 export default function TasksPage() {
@@ -82,6 +82,14 @@ export default function TasksPage() {
   function canDelete(task) {
     return isAdmin || task.createdBy.id === user.id
   }
+
+  const onEdit = useCallback(function (task) {
+    setEditing(task)
+  }, [])
+
+  const onDelete = useCallback(function (task) {
+    setDeleting(task)
+  }, [])
 
   async function onConfirmDelete() {
     setIsDeleteBusy(true)
@@ -222,71 +230,14 @@ export default function TasksPage() {
         <div className="task-list">
           {tasks.map(function (task) {
             return (
-              <article
+              <TaskCard
                 key={task.id}
-                className={isOverdue(task) ? 'card task-card is-overdue' : 'card task-card'}
-              >
-                <div className="card-body">
-                  <div className="task-top">
-                    <h3 className="task-title">{task.title}</h3>
-
-                    <div className="row">
-                      <span className={'badge badge-' + task.status}>
-                        {STATUS_LABELS[task.status]}
-                      </span>
-                      <span className={'badge badge-' + task.priority}>
-                        {PRIORITY_LABELS[task.priority]}
-                      </span>
-                    </div>
-                  </div>
-
-                  {task.description ? <p className="muted">{task.description}</p> : null}
-
-                  <dl className="task-meta">
-                    <div>
-                      <dt>Assignee</dt>
-                      <dd>{task.assignee ? task.assignee.name : '--'}</dd>
-                    </div>
-                    <div>
-                      <dt>Created by</dt>
-                      <dd>{task.createdBy ? task.createdBy.name : '--'}</dd>
-                    </div>
-                    <div>
-                      <dt>Due</dt>
-                      <dd>
-                        {formatDate(task.dueDate)}
-                        {isOverdue(task) ? <span className="overdue-tag">Overdue</span> : null}
-                      </dd>
-                    </div>
-                  </dl>
-
-                  <div className="task-actions">
-                    {canEdit(task) ? (
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        onClick={function () {
-                          setEditing(task)
-                        }}
-                      >
-                        Edit
-                      </button>
-                    ) : null}
-
-                    {canDelete(task) ? (
-                      <button
-                        type="button"
-                        className="btn btn-danger"
-                        onClick={function () {
-                          setDeleting(task)
-                        }}
-                      >
-                        Delete
-                      </button>
-                    ) : null}
-                  </div>
-                </div>
-              </article>
+                task={task}
+                canEdit={canEdit(task)}
+                canDelete={canDelete(task)}
+                onEdit={onEdit}
+                onDelete={onDelete}
+              />
             )
           })}
         </div>
