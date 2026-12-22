@@ -13,7 +13,8 @@
     "start": "node src/server.js",
     "db:schema": "node src/db/applySchema.js",
     "db:seed": "node src/db/runSeedAdmin.js",
-    "db:setup": "npm run db:schema && npm run db:seed"
+    "db:setup": "npm run db:schema && npm run db:seed",
+    "db:seed:users": "node src/db/runSeedUsers.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",

@@ -5,7 +5,7 @@ export default function AuthShell({ lede, steps, current, children }) {
     <div className="auth-screen">
       <aside className="auth-aside">
         <Link to="/login" className="auth-brand">
-          TaskFlow
+          DAI Task Assigner
         </Link>
 
         {lede ? <p className="auth-lede">{lede}</p> : null}
