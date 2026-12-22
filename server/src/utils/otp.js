@@ -1,13 +1,21 @@
-import crypto from 'node:crypto';
-import bcrypt from 'bcrypt';
-import { env } from '../config/env.js';
+import crypto from 'node:crypto'
+import bcrypt from 'bcrypt'
+import { env } from '../config/env.js'
 
-/** Cryptographically random 6-digit code, zero padded. */
-export const generateOtpCode = () => String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+export function generateOtpCode() {
+  const number = crypto.randomInt(0, 1000000)
+  return String(number).padStart(6, '0')
+}
 
-/** Section 2.1: OTPs are stored hashed, never in plain text. */
-export const hashOtpCode = (code) => bcrypt.hash(code, env.bcryptRounds);
+export function hashOtpCode(code) {
+  return bcrypt.hash(code, env.bcryptRounds)
+}
 
-export const verifyOtpCode = (code, hash) => bcrypt.compare(code, hash);
+export function verifyOtpCode(code, hash) {
+  return bcrypt.compare(code, hash)
+}
 
-export const otpExpiryDate = () => new Date(Date.now() + env.otp.expiresMinutes * 60 * 1000);
+export function otpExpiryDate() {
+  const minutes = env.otp.expiresMinutes
+  return new Date(Date.now() + minutes * 60 * 1000)
+}

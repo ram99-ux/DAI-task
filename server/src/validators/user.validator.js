@@ -1,5 +1,5 @@
-import { z } from 'zod';
-import { PASSWORD_POLICY, PASSWORD_POLICY_MESSAGE } from '../utils/password.js';
+import { z } from 'zod'
+import { PASSWORD_POLICY, PASSWORD_POLICY_MESSAGE } from '../utils/password.js'
 
 export const updateProfileSchema = {
   body: z
@@ -8,10 +8,10 @@ export const updateProfileSchema = {
         .string()
         .trim()
         .min(2, 'Name must be at least 2 characters')
-        .max(100, 'Name must be at most 100 characters'),
+        .max(100, 'Name must be at most 100 characters')
     })
-    .strict(),
-};
+    .strict()
+}
 
 export const changePasswordSchema = {
   body: z
@@ -22,11 +22,16 @@ export const changePasswordSchema = {
         .min(8, 'Password must be at least 8 characters')
         .max(128, 'Password must be at most 128 characters')
         .regex(PASSWORD_POLICY, PASSWORD_POLICY_MESSAGE),
-      confirmPassword: z.string(),
+      confirmPassword: z.string()
     })
     .strict()
-    .refine((data) => data.newPassword === data.confirmPassword, {
-      path: ['confirmPassword'],
-      message: 'Passwords do not match',
-    }),
-};
+    .refine(
+      function (data) {
+        return data.newPassword === data.confirmPassword
+      },
+      {
+        path: ['confirmPassword'],
+        message: 'Passwords do not match'
+      }
+    )
+}

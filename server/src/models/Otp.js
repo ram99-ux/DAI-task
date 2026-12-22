@@ -1,22 +1,14 @@
-import { DataTypes, Model } from 'sequelize';
-import { sequelize } from '../config/database.js';
+import { DataTypes, Model } from 'sequelize'
+import { sequelize } from '../config/database.js'
 
-export const OTP_PURPOSE = Object.freeze({
+export const OTP_PURPOSE = {
   REGISTER: 'register',
-  LOGIN: 'login',
-});
+  LOGIN: 'login'
+}
 
 export class Otp extends Model {
-  get isExpired() {
-    return this.expiresAt <= new Date();
-  }
-
-  get isConsumed() {
-    return this.consumedAt !== null;
-  }
-
-  isUsable(maxAttempts) {
-    return !this.isConsumed && !this.isExpired && this.attempts < maxAttempts;
+  isExpired() {
+    return this.expiresAt <= new Date()
   }
 }
 
@@ -25,42 +17,42 @@ Otp.init(
     id: {
       type: DataTypes.INTEGER.UNSIGNED,
       autoIncrement: true,
-      primaryKey: true,
+      primaryKey: true
     },
     userId: {
       type: DataTypes.INTEGER.UNSIGNED,
       allowNull: false,
-      field: 'user_id',
+      field: 'user_id'
     },
     purpose: {
-      type: DataTypes.ENUM(OTP_PURPOSE.REGISTER, OTP_PURPOSE.LOGIN),
-      allowNull: false,
+      type: DataTypes.ENUM('register', 'login'),
+      allowNull: false
     },
     codeHash: {
       type: DataTypes.STRING(255),
       allowNull: false,
-      field: 'code_hash',
+      field: 'code_hash'
     },
     expiresAt: {
       type: DataTypes.DATE,
       allowNull: false,
-      field: 'expires_at',
+      field: 'expires_at'
     },
     attempts: {
       type: DataTypes.INTEGER,
       allowNull: false,
-      defaultValue: 0,
+      defaultValue: 0
     },
     consumedAt: {
       type: DataTypes.DATE,
       allowNull: true,
-      field: 'consumed_at',
-    },
+      field: 'consumed_at'
+    }
   },
   {
     sequelize,
     modelName: 'Otp',
     tableName: 'otps',
-    underscored: true,
-  },
-);
+    underscored: true
+  }
+)

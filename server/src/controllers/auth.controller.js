@@ -1,97 +1,99 @@
-import { env } from '../config/env.js';
-import { asyncHandler } from '../utils/asyncHandler.js';
-import { sendSuccess } from '../utils/response.js';
-import { refreshCookieOptions } from '../utils/tokens.js';
-import * as authService from '../services/auth.service.js';
-import { getCaptchaConfig, verifyCaptcha } from '../services/captcha.service.js';
+import { env } from '../config/env.js'
+import { asyncHandler } from '../utils/asyncHandler.js'
+import { sendSuccess } from '../utils/response.js'
+import { refreshCookieOptions } from '../utils/tokens.js'
+import * as authService from '../services/auth.service.js'
+import { getCaptchaConfig, verifyCaptcha } from '../services/captcha.service.js'
 
-const COOKIE = env.refreshToken.cookieName;
+const COOKIE_NAME = env.refreshToken.cookieName
 
-/** Section 2.4: the refresh token only ever travels in an httpOnly cookie. */
-const setRefreshCookie = (res, token) => {
-  res.cookie(COOKIE, token, refreshCookieOptions());
-};
+function setRefreshCookie(res, token) {
+  res.cookie(COOKIE_NAME, token, refreshCookieOptions())
+}
 
-const clearRefreshCookie = (res) => {
-  res.clearCookie(COOKIE, { ...refreshCookieOptions(), maxAge: undefined });
-};
+function clearRefreshCookie(res) {
+  const options = refreshCookieOptions()
+  delete options.maxAge
 
-/**
- * GET /api/auth/captcha
- * With reCAPTCHA v2 the challenge is rendered by Google, so this returns the
- * public site key the client needs. The secret key stays on the server.
- */
-export const captcha = asyncHandler(async (_req, res) => {
-  return sendSuccess(res, { data: getCaptchaConfig() });
-});
+  res.clearCookie(COOKIE_NAME, options)
+}
 
-/** POST /api/auth/register */
-export const register = asyncHandler(async (req, res) => {
-  await verifyCaptcha(req.body.captchaToken, req.ip);
-  const data = await authService.register(req.body);
+function readRefreshCookie(req) {
+  if (!req.cookies) return null
+  return req.cookies[COOKIE_NAME]
+}
+
+export const captcha = asyncHandler(async function (req, res) {
+  return sendSuccess(res, { data: getCaptchaConfig() })
+})
+
+export const register = asyncHandler(async function (req, res) {
+  await verifyCaptcha(req.body.captchaToken, req.ip)
+
+  const data = await authService.register(req.body)
 
   return sendSuccess(res, {
     status: 201,
     message: 'Registered. Check your email for the 6-digit verification code.',
-    data,
-  });
-});
+    data: data
+  })
+})
 
-/** POST /api/auth/verify-email */
-export const verifyEmail = asyncHandler(async (req, res) => {
-  await authService.verifyEmail(req.body);
-  return sendSuccess(res, { message: 'Email verified. You can now log in.' });
-});
+export const verifyEmail = asyncHandler(async function (req, res) {
+  await authService.verifyEmail(req.body)
 
-/** POST /api/auth/resend-otp */
-export const resendOtp = asyncHandler(async (req, res) => {
-  await authService.resendOtp(req.body);
-  // Always the same answer, so the endpoint cannot confirm an address exists.
+  return sendSuccess(res, { message: 'Email verified. You can now log in.' })
+})
+
+export const resendOtp = asyncHandler(async function (req, res) {
+  await authService.resendOtp(req.body)
+
   return sendSuccess(res, {
-    message: 'If the account exists, a new code has been sent.',
-  });
-});
+    message: 'If the account exists, a new code has been sent.'
+  })
+})
 
-/** POST /api/auth/login - step 1: no tokens, only an OTP is sent. */
-export const login = asyncHandler(async (req, res) => {
-  await verifyCaptcha(req.body.captchaToken, req.ip);
-  const data = await authService.login(req.body);
+export const login = asyncHandler(async function (req, res) {
+  await verifyCaptcha(req.body.captchaToken, req.ip)
+
+  const data = await authService.login(req.body)
 
   return sendSuccess(res, {
     message: 'Credentials accepted. Check your email for the 6-digit login code.',
-    data,
-  });
-});
+    data: data
+  })
+})
 
-/** POST /api/auth/verify-login - step 2: tokens are issued here only. */
-export const verifyLogin = asyncHandler(async (req, res) => {
-  const { user, accessToken, refreshToken } = await authService.verifyLogin(req.body);
-  setRefreshCookie(res, refreshToken);
+export const verifyLogin = asyncHandler(async function (req, res) {
+  const { user, accessToken, refreshToken } = await authService.verifyLogin(req.body)
+
+  setRefreshCookie(res, refreshToken)
 
   return sendSuccess(res, {
     message: 'Logged in',
-    data: { user: user.toJSON(), accessToken },
-  });
-});
+    data: { user: user.toJSON(), accessToken: accessToken }
+  })
+})
 
-/** POST /api/auth/refresh - rotates the refresh token and returns a new access token. */
-export const refresh = asyncHandler(async (req, res) => {
-  const presented = req.cookies?.[COOKIE];
+export const refresh = asyncHandler(async function (req, res) {
+  const presented = readRefreshCookie(req)
 
   try {
-    const { user, accessToken, refreshToken } = await authService.refresh(presented);
-    setRefreshCookie(res, refreshToken);
-    return sendSuccess(res, { data: { user: user.toJSON(), accessToken } });
-  } catch (error) {
-    // A refresh that fails leaves no stale cookie behind.
-    clearRefreshCookie(res);
-    throw error;
-  }
-});
+    const { user, accessToken, refreshToken } = await authService.refresh(presented)
+    setRefreshCookie(res, refreshToken)
 
-/** POST /api/auth/logout - clears the cookie and deletes the row. */
-export const logout = asyncHandler(async (req, res) => {
-  await authService.logout(req.cookies?.[COOKIE]);
-  clearRefreshCookie(res);
-  return sendSuccess(res, { message: 'Logged out' });
-});
+    return sendSuccess(res, {
+      data: { user: user.toJSON(), accessToken: accessToken }
+    })
+  } catch (error) {
+    clearRefreshCookie(res)
+    throw error
+  }
+})
+
+export const logout = asyncHandler(async function (req, res) {
+  await authService.logout(readRefreshCookie(req))
+  clearRefreshCookie(res)
+
+  return sendSuccess(res, { message: 'Logged out' })
+})

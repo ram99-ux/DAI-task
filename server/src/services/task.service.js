@@ -1,255 +1,243 @@
-import { Op, fn, col, literal, where as sqlWhere } from 'sequelize';
-import { ApiError } from '../utils/ApiError.js';
-import { User, Task, sequelize } from '../models/index.js';
-import { createAssignmentNotification } from './notification.service.js';
+import { Op, fn, col } from 'sequelize'
+import { ApiError } from '../utils/ApiError.js'
+import { User, Task, sequelize } from '../models/index.js'
+import { createAssignmentNotification } from './notification.service.js'
 
-const ASSIGNEE_FIELDS = ['id', 'name', 'email', 'role'];
+const USER_FIELDS = ['id', 'name', 'email', 'role']
 
 const includeUsers = [
-  { model: User, as: 'assignee', attributes: ASSIGNEE_FIELDS },
-  { model: User, as: 'createdBy', attributes: ASSIGNEE_FIELDS },
-];
+  { model: User, as: 'assignee', attributes: USER_FIELDS },
+  { model: User, as: 'createdBy', attributes: USER_FIELDS }
+]
 
-const isAdmin = (user) => user.role === 'admin';
+function isAdmin(user) {
+  return user.role === 'admin'
+}
 
-/**
- * Section 3.1, view rules. Admin sees every task; a member sees only tasks
- * assigned to them or created by them. Applied to the SQL query itself, so a
- * member can never page past their own rows.
- */
-const visibilityScope = (user) =>
-  isAdmin(user)
-    ? {}
-    : { [Op.or]: [{ assigneeId: user.id }, { createdById: user.id }] };
+function visibilityScope(user) {
+  if (isAdmin(user)) return {}
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+  return {
+    [Op.or]: [{ assigneeId: user.id }, { createdById: user.id }]
+  }
+}
 
-/** Past due date and not done (section 3.3 / 3.4). */
-const overdueClause = () => ({
-  dueDate: { [Op.ne]: null, [Op.lt]: todayIso() },
-  status: { [Op.ne]: 'done' },
-});
+function today() {
+  return new Date().toISOString().slice(0, 10)
+}
 
-const assertDueDateNotInPast = (dueDate) => {
-  if (!dueDate) return;
-  if (dueDate < todayIso()) {
+function checkDueDateNotInPast(dueDate) {
+  if (!dueDate) return
+
+  if (dueDate < today()) {
     throw ApiError.unprocessable('Validation failed', [
-      { field: 'dueDate', message: 'Due date cannot be in the past' },
-    ]);
+      { field: 'dueDate', message: 'Due date cannot be in the past' }
+    ])
   }
-};
+}
 
-const loadTaskWithUsers = (id, options = {}) =>
-  Task.findByPk(id, { include: includeUsers, ...options });
+async function findAssignee(assigneeId) {
+  const assignee = await User.findByPk(assigneeId)
 
-// ---------------------------------------------------------------------------
-// List (section 3.3): server-side pagination, search, filters and sort
-// ---------------------------------------------------------------------------
-
-export const listTasks = async (user, query) => {
-  const { page, limit, search, status, priority, sort, order } = query;
-
-  const where = { ...visibilityScope(user) };
-  if (status) where.status = status;
-  if (priority) where.priority = priority;
-
-  const conditions = [where];
-  if (search) {
-    // Parameterised by Sequelize; the value is never concatenated into SQL.
-    conditions.push(sqlWhere(col('Task.title'), { [Op.like]: `%${search}%` }));
+  if (!assignee) {
+    throw ApiError.unprocessable('Validation failed', [
+      { field: 'assigneeId', message: 'Assignee does not exist' }
+    ])
+  }
+  if (!assignee.isVerified) {
+    throw ApiError.unprocessable('Validation failed', [
+      { field: 'assigneeId', message: 'Assignee has not verified their account' }
+    ])
   }
 
-  const { rows, count } = await Task.findAndCountAll({
-    where: conditions.length > 1 ? { [Op.and]: conditions } : where,
+  return assignee
+}
+
+function loadTaskWithUsers(id) {
+  return Task.findByPk(id, { include: includeUsers })
+}
+
+export async function listTasks(user, query) {
+  const { page, limit, search, status, priority, sort, order } = query
+
+  const where = visibilityScope(user)
+  if (status) where.status = status
+  if (priority) where.priority = priority
+  if (search) where.title = { [Op.like]: '%' + search + '%' }
+
+  const result = await Task.findAndCountAll({
+    where: where,
     include: includeUsers,
     order: [
       [sort, order.toUpperCase()],
-      ['id', 'DESC'],
+      ['id', 'DESC']
     ],
-    limit,
+    limit: limit,
     offset: (page - 1) * limit,
-    distinct: true,
-  });
+    distinct: true
+  })
 
-  return { tasks: rows, total: count };
-};
+  return { tasks: result.rows, total: result.count }
+}
 
-// ---------------------------------------------------------------------------
-// Read one
-// ---------------------------------------------------------------------------
+export async function getTaskById(user, id) {
+  const task = await loadTaskWithUsers(id)
 
-export const getTaskById = async (user, id) => {
-  const task = await loadTaskWithUsers(id);
-  if (!task) throw ApiError.notFound('Task not found');
-
-  const canView =
-    isAdmin(user) || task.assigneeId === user.id || task.createdById === user.id;
-  if (!canView) throw ApiError.forbidden();
-
-  return task;
-};
-
-// ---------------------------------------------------------------------------
-// Create (section 3.1 / 3.2)
-// ---------------------------------------------------------------------------
-
-export const createTask = async (user, payload) => {
-  assertDueDateNotInPast(payload.dueDate);
-
-  // A member can only ever assign a task to themselves; an admin to anyone.
-  const assigneeId = isAdmin(user) ? (payload.assigneeId ?? user.id) : user.id;
-
-  if (isAdmin(user)) {
-    const assignee = await User.findByPk(assigneeId);
-    if (!assignee) {
-      throw ApiError.unprocessable('Validation failed', [
-        { field: 'assigneeId', message: 'Assignee does not exist' },
-      ]);
-    }
-    if (!assignee.isVerified) {
-      throw ApiError.unprocessable('Validation failed', [
-        { field: 'assigneeId', message: 'Assignee has not verified their account' },
-      ]);
-    }
+  if (!task) {
+    throw ApiError.notFound('Task not found')
   }
 
-  // Task and its notification must both succeed or both roll back.
-  const taskId = await sequelize.transaction(async (transaction) => {
-    const task = await Task.create(
-      {
-        title: payload.title,
-        description: payload.description ?? null,
-        status: payload.status ?? 'todo',
-        priority: payload.priority ?? 'medium',
-        dueDate: payload.dueDate ?? null,
-        assigneeId,
-        // Section 3.2: taken from the token, never from the request body.
-        createdById: user.id,
-      },
-      { transaction },
-    );
+  const canView =
+    isAdmin(user) || task.assigneeId === user.id || task.createdById === user.id
+
+  if (!canView) {
+    throw ApiError.forbidden()
+  }
+
+  return task
+}
+
+export async function createTask(user, payload) {
+  checkDueDateNotInPast(payload.dueDate)
+
+  let assigneeId = user.id
+
+  if (isAdmin(user) && payload.assigneeId) {
+    assigneeId = payload.assigneeId
+    await findAssignee(assigneeId)
+  }
+
+  const newTask = {
+    title: payload.title,
+    description: payload.description || null,
+    status: payload.status || 'todo',
+    priority: payload.priority || 'medium',
+    dueDate: payload.dueDate || null,
+    assigneeId: assigneeId,
+    createdById: user.id
+  }
+
+  const taskId = await sequelize.transaction(async function (transaction) {
+    const task = await Task.create(newTask, { transaction: transaction })
 
     if (assigneeId !== user.id) {
       await createAssignmentNotification(
-        { assigneeId, task, actorName: user.name },
-        { transaction },
-      );
+        { assigneeId: assigneeId, task: task, actorName: user.name },
+        { transaction: transaction }
+      )
     }
 
-    return task.id;
-  });
+    return task.id
+  })
 
-  return loadTaskWithUsers(taskId);
-};
+  return loadTaskWithUsers(taskId)
+}
 
-// ---------------------------------------------------------------------------
-// Update (section 3.1 update rules)
-// ---------------------------------------------------------------------------
-
-/**
- * Admin: any task, all fields.
- * Member, task they created: all fields.
- * Member, task merely assigned to them: status only.
- */
-const resolveUpdatableFields = (user, task) => {
+function getUpdatableFields(user, task) {
   if (isAdmin(user) || task.createdById === user.id) {
-    return ['title', 'description', 'status', 'priority', 'dueDate', 'assigneeId'];
+    return ['title', 'description', 'status', 'priority', 'dueDate', 'assigneeId']
   }
-  if (task.assigneeId === user.id) return ['status'];
-  throw ApiError.forbidden();
-};
+  if (task.assigneeId === user.id) {
+    return ['status']
+  }
 
-export const updateTask = async (user, id, payload) => {
-  const task = await Task.findByPk(id);
-  if (!task) throw ApiError.notFound('Task not found');
+  throw ApiError.forbidden()
+}
 
-  const allowed = resolveUpdatableFields(user, task);
-  const attempted = Object.keys(payload);
-  const rejected = attempted.filter((field) => !allowed.includes(field));
+export async function updateTask(user, id, payload) {
+  const task = await Task.findByPk(id)
+
+  if (!task) {
+    throw ApiError.notFound('Task not found')
+  }
+
+  const allowed = getUpdatableFields(user, task)
+  const attempted = Object.keys(payload)
+
+  const rejected = attempted.filter(function (field) {
+    return !allowed.includes(field)
+  })
 
   if (rejected.length > 0) {
     throw ApiError.forbidden(
-      `You may only update: ${allowed.join(', ')}. Not permitted: ${rejected.join(', ')}.`,
-    );
+      'You may only update: ' + allowed.join(', ') + '. Not permitted: ' + rejected.join(', ') + '.'
+    )
   }
   if (attempted.length === 0) {
-    throw ApiError.badRequest('No updatable fields were provided');
+    throw ApiError.badRequest('No updatable fields were provided')
   }
 
-  // Only an admin can hand a task to somebody else.
-  if (payload.assigneeId !== undefined && payload.assigneeId !== task.assigneeId) {
-    if (!isAdmin(user)) throw ApiError.forbidden('Only an admin can reassign a task');
-    const assignee = await User.findByPk(payload.assigneeId);
-    if (!assignee) {
-      throw ApiError.unprocessable('Validation failed', [
-        { field: 'assigneeId', message: 'Assignee does not exist' },
-      ]);
+  const previousAssigneeId = task.assigneeId
+  const isReassigning =
+    payload.assigneeId !== undefined && payload.assigneeId !== previousAssigneeId
+
+  if (isReassigning) {
+    if (!isAdmin(user)) {
+      throw ApiError.forbidden('Only an admin can reassign a task')
     }
+    await findAssignee(payload.assigneeId)
   }
 
-  const previousAssigneeId = task.assigneeId;
+  await sequelize.transaction(async function (transaction) {
+    for (const field of attempted) {
+      task[field] = payload[field]
+    }
+    await task.save({ transaction: transaction })
 
-  await sequelize.transaction(async (transaction) => {
-    for (const field of attempted) task[field] = payload[field];
-    await task.save({ transaction });
-
-    const reassigned =
-      payload.assigneeId !== undefined &&
-      payload.assigneeId !== previousAssigneeId &&
-      payload.assigneeId !== user.id;
-
-    if (reassigned) {
+    if (isReassigning && task.assigneeId !== user.id) {
       await createAssignmentNotification(
-        { assigneeId: task.assigneeId, task, actorName: user.name },
-        { transaction },
-      );
+        { assigneeId: task.assigneeId, task: task, actorName: user.name },
+        { transaction: transaction }
+      )
     }
-  });
+  })
 
-  return loadTaskWithUsers(task.id);
-};
+  return loadTaskWithUsers(task.id)
+}
 
-// ---------------------------------------------------------------------------
-// Delete (section 3.1: admin any, member only tasks they created)
-// ---------------------------------------------------------------------------
+export async function deleteTask(user, id) {
+  const task = await Task.findByPk(id)
 
-export const deleteTask = async (user, id) => {
-  const task = await Task.findByPk(id);
-  if (!task) throw ApiError.notFound('Task not found');
-
+  if (!task) {
+    throw ApiError.notFound('Task not found')
+  }
   if (!isAdmin(user) && task.createdById !== user.id) {
-    throw ApiError.forbidden('You can only delete tasks you created');
+    throw ApiError.forbidden('You can only delete tasks you created')
   }
 
-  await task.destroy();
-};
+  await task.destroy()
+}
 
-// ---------------------------------------------------------------------------
-// Dashboard stats (section 3.4 / 4.2: computed in the database)
-// ---------------------------------------------------------------------------
+export async function getTaskStats(user) {
+  const scope = visibilityScope(user)
 
-export const getTaskStats = async (user) => {
-  const scope = visibilityScope(user);
-
-  // GROUP BY status, in MySQL - not by loading tasks into Node.
   const grouped = await Task.findAll({
     where: scope,
     attributes: ['status', [fn('COUNT', col('id')), 'count']],
     group: ['status'],
-    raw: true,
-  });
+    raw: true
+  })
 
-  const byStatus = { todo: 0, in_progress: 0, done: 0 };
-  let total = 0;
+  const byStatus = { todo: 0, in_progress: 0, done: 0 }
+  let total = 0
+
   for (const row of grouped) {
-    const count = Number(row.count);
-    byStatus[row.status] = count;
-    total += count;
+    const count = Number(row.count)
+    byStatus[row.status] = count
+    total = total + count
   }
 
   const overdue = await Task.count({
-    where: { [Op.and]: [scope, overdueClause()] },
-  });
+    where: {
+      [Op.and]: [
+        scope,
+        {
+          dueDate: { [Op.ne]: null, [Op.lt]: today() },
+          status: { [Op.ne]: 'done' }
+        }
+      ]
+    }
+  })
 
-  return { total, byStatus, overdue };
-};
+  return { total: total, byStatus: byStatus, overdue: overdue }
+}

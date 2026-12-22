@@ -1,5 +1,5 @@
-import { Sequelize } from 'sequelize';
-import { env } from './env.js';
+import { Sequelize } from 'sequelize'
+import { env } from './env.js'
 
 export const sequelize = new Sequelize(env.db.name, env.db.user, env.db.password, {
   host: env.db.host,
@@ -7,12 +7,16 @@ export const sequelize = new Sequelize(env.db.name, env.db.user, env.db.password
   dialect: 'mysql',
   logging: env.db.logging ? console.log : false,
   define: {
-    underscored: true,
-    freezeTableName: false,
+    underscored: true
   },
-  pool: { max: 10, min: 0, acquire: 30_000, idle: 10_000 },
-});
+  pool: {
+    max: 10,
+    min: 0,
+    acquire: 30000,
+    idle: 10000
+  }
+})
 
-export const connectDatabase = async () => {
-  await sequelize.authenticate();
-};
+export async function connectDatabase() {
+  await sequelize.authenticate()
+}
