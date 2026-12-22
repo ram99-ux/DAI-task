@@ -1,4 +1,5 @@
 import { NavLink, Link } from 'react-router-dom'
+import { useAuth } from '../../hooks/useAuth'
 
 function linkClass({ isActive }) {
   if (isActive) {
@@ -8,6 +9,8 @@ function linkClass({ isActive }) {
 }
 
 export default function Navbar() {
+  const { user, signOut } = useAuth()
+
   return (
     <header className="navbar">
       <div className="navbar-inner">
@@ -24,9 +27,18 @@ export default function Navbar() {
           </NavLink>
         </nav>
 
-        <Link to="/login" className="nav-link">
-          Sign in
-        </Link>
+        <div className="row">
+          {user ? (
+            <span className="muted">
+              {user.name}
+              {user.role === 'admin' ? <span className="badge">admin</span> : null}
+            </span>
+          ) : null}
+
+          <button type="button" className="btn btn-ghost" onClick={signOut}>
+            Sign out
+          </button>
+        </div>
       </div>
     </header>
   )
