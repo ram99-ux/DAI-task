@@ -83,7 +83,8 @@ export const env = {
 
   authRateLimit: {
     windowMs: num('AUTH_RATE_LIMIT_WINDOW_MS', 60000),
-    max: num('AUTH_RATE_LIMIT_MAX', 10)
+    max: num('AUTH_RATE_LIMIT_MAX', 10),
+    sessionMax: num('AUTH_SESSION_RATE_LIMIT_MAX', 60)
   },
 
   mail: {
