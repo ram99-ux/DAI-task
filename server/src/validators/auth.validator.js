@@ -22,6 +22,11 @@ const otp = z
 
 const captchaToken = z.string().min(1, 'Please complete the captcha')
 
+const challengeId = z
+  .string()
+  .trim()
+  .regex(/^[a-f0-9]{64}$/, 'Invalid login session')
+
 const name = z
   .string()
   .trim()
@@ -61,10 +66,22 @@ export const verifyEmailSchema = {
 export const resendOtpSchema = {
   body: z
     .object({
-      email: email,
+      email: email.optional(),
+      challengeId: challengeId.optional(),
       purpose: z.enum(['register', 'login']).default('register')
     })
     .strict()
+    .refine(
+      function (data) {
+        if (data.purpose === 'login') {
+          return Boolean(data.challengeId)
+        }
+        return Boolean(data.email)
+      },
+      {
+        message: 'A login resend needs challengeId, a register resend needs email'
+      }
+    )
 }
 
 export const loginSchema = {
@@ -80,7 +97,7 @@ export const loginSchema = {
 export const verifyLoginSchema = {
   body: z
     .object({
-      email: email,
+      challengeId: challengeId,
       otp: otp
     })
     .strict()
