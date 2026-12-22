@@ -227,6 +227,17 @@ export function resendOtp({ email, challengeId, purpose }) {
   return resendRegisterOtp(email)
 }
 
+function lockMessage(user) {
+  const milliseconds = user.lockedUntil.getTime() - Date.now()
+  const minutes = Math.ceil(milliseconds / 60000)
+
+  if (minutes === 1) {
+    return 'Account is temporarily locked. Try again in 1 minute.'
+  }
+
+  return 'Account is temporarily locked. Try again in ' + minutes + ' minutes.'
+}
+
 export async function login({ email, password }) {
   const user = await User.findOne({ where: { email: email } })
 
@@ -235,29 +246,26 @@ export async function login({ email, password }) {
     throw ApiError.unauthorized(INVALID_CREDENTIALS)
   }
 
-  if (user.isLocked()) {
-    const milliseconds = user.lockedUntil.getTime() - Date.now()
-    const minutes = Math.ceil(milliseconds / 60000)
-    let label = ' minutes.'
-    if (minutes === 1) label = ' minute.'
-
-    throw ApiError.tooManyRequests(
-      'Account is temporarily locked. Try again in ' + minutes + label
-    )
-  }
-
   const passwordMatches = await verifyPassword(password, user.passwordHash)
+  const locked = user.isLocked()
 
   if (!passwordMatches) {
-    user.failedLoginAttempts = user.failedLoginAttempts + 1
+    if (!locked) {
+      user.failedLoginAttempts = user.failedLoginAttempts + 1
 
-    if (user.failedLoginAttempts >= env.lockout.maxFailedAttempts) {
-      user.lockedUntil = new Date(Date.now() + env.lockout.lockMinutes * 60000)
-      user.failedLoginAttempts = 0
+      if (user.failedLoginAttempts >= env.lockout.maxFailedAttempts) {
+        user.lockedUntil = new Date(Date.now() + env.lockout.lockMinutes * 60000)
+        user.failedLoginAttempts = 0
+      }
+
+      await user.save()
     }
 
-    await user.save()
     throw ApiError.unauthorized(INVALID_CREDENTIALS)
+  }
+
+  if (locked) {
+    throw ApiError.tooManyRequests(lockMessage(user))
   }
 
   user.failedLoginAttempts = 0
