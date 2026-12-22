@@ -37,7 +37,7 @@ export const env = {
   nodeEnv: text('NODE_ENV', 'development'),
   isProduction: process.env.NODE_ENV === 'production',
   port: num('PORT', 5000),
-  clientOrigin: text('CLIENT_ORIGIN', 'http://localhost:5173'),
+  clientOrigin: text('CLIENT_ORIGIN', 'http://localhost:3000'),
   trustProxy: bool('TRUST_PROXY', false),
 
   db: {
