@@ -94,6 +94,35 @@ export const loginSchema = {
     .strict()
 }
 
+export const forgotPasswordSchema = {
+  body: z
+    .object({
+      email: email,
+      captchaToken: captchaToken
+    })
+    .strict()
+}
+
+export const resetPasswordSchema = {
+  body: z
+    .object({
+      challengeId: challengeId,
+      otp: otp,
+      password: password,
+      confirmPassword: z.string()
+    })
+    .strict()
+    .refine(
+      function (data) {
+        return data.password === data.confirmPassword
+      },
+      {
+        path: ['confirmPassword'],
+        message: 'Passwords do not match'
+      }
+    )
+}
+
 export const verifyLoginSchema = {
   body: z
     .object({

@@ -146,3 +146,15 @@ export function sendLoginOtp(user, code) {
     code: code
   })
 }
+
+export function sendPasswordResetOtp(user, code) {
+  const email = buildOtpEmail(user.name, code, 'password reset')
+
+  return sendMail({
+    to: user.email,
+    subject: 'Reset your TaskFlow password',
+    text: email.text,
+    html: email.html,
+    code: code
+  })
+}

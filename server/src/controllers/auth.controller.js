@@ -91,6 +91,26 @@ export const refresh = asyncHandler(async function (req, res) {
   }
 })
 
+export const forgotPassword = asyncHandler(async function (req, res) {
+  await verifyCaptcha(req.body.captchaToken, req.ip)
+
+  const data = await authService.forgotPassword(req.body)
+
+  return sendSuccess(res, {
+    message: 'If the account exists, a 6-digit reset code has been sent.',
+    data: data
+  })
+})
+
+export const resetPassword = asyncHandler(async function (req, res) {
+  await authService.resetPassword(req.body)
+  clearRefreshCookie(res)
+
+  return sendSuccess(res, {
+    message: 'Password reset. All sessions have been signed out, please log in again.'
+  })
+})
+
 export const logoutAll = asyncHandler(async function (req, res) {
   const revoked = await authService.logoutAll(req.user.id)
   clearRefreshCookie(res)

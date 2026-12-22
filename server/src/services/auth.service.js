@@ -16,11 +16,13 @@ import {
   refreshTokenExpiryDate
 } from '../utils/tokens.js'
 import { User, Otp, RefreshToken, OTP_PURPOSE, sequelize } from '../models/index.js'
-import { sendRegistrationOtp, sendLoginOtp } from './mail.service.js'
+import { sendRegistrationOtp, sendLoginOtp, sendPasswordResetOtp } from './mail.service.js'
 
 const INVALID_CREDENTIALS = 'Invalid email or password'
 
 const EXPIRED_CHALLENGE = 'Login session has expired. Please log in again.'
+
+const EXPIRED_RESET = 'This reset request has expired. Please start again.'
 
 const DUMMY_HASH = '$2b$12$C6UzMDM.H6dfI/f/IKcEe.6gGqV6qQ1QmLQ8Z6S2YQ1v5cJ9r5Z0a'
 
@@ -52,9 +54,18 @@ async function issueOtp(user, purpose, existingChallengeId) {
 async function deliverOtp(user, purpose, code) {
   if (purpose === OTP_PURPOSE.REGISTER) {
     await sendRegistrationOtp(user, code)
+  } else if (purpose === OTP_PURPOSE.RESET) {
+    await sendPasswordResetOtp(user, code)
   } else {
     await sendLoginOtp(user, code)
   }
+}
+
+function findActiveOtpByChallenge(challengeId, purpose) {
+  return Otp.findOne({
+    where: { challengeId: challengeId, purpose: purpose, consumedAt: null },
+    order: [['createdAt', 'DESC']]
+  })
 }
 
 function findActiveOtp(userId, purpose) {
@@ -65,14 +76,7 @@ function findActiveOtp(userId, purpose) {
 }
 
 function findActiveLoginOtp(challengeId) {
-  return Otp.findOne({
-    where: {
-      challengeId: challengeId,
-      purpose: OTP_PURPOSE.LOGIN,
-      consumedAt: null
-    },
-    order: [['createdAt', 'DESC']]
-  })
+  return findActiveOtpByChallenge(challengeId, OTP_PURPOSE.LOGIN)
 }
 
 async function consumeOtp(otp, code) {
@@ -358,6 +362,52 @@ export async function refresh(presentedToken) {
     accessToken: signAccessToken(user),
     refreshToken: newRefreshToken
   }
+}
+
+export async function forgotPassword({ email }) {
+  const user = await User.findOne({ where: { email: email } })
+
+  if (!user || !user.isVerified) {
+    return { challengeId: generateChallengeId() }
+  }
+
+  const issued = await issueOtp(user, OTP_PURPOSE.RESET)
+  await deliverOtp(user, OTP_PURPOSE.RESET, issued.code)
+
+  return { challengeId: issued.challengeId }
+}
+
+export async function resetPassword({ challengeId, otp, password }) {
+  const record = await findActiveOtpByChallenge(challengeId, OTP_PURPOSE.RESET)
+
+  if (!record) {
+    throw ApiError.unauthorized(EXPIRED_RESET)
+  }
+
+  const user = await User.findByPk(record.userId)
+
+  if (!user || !user.isVerified) {
+    throw ApiError.unauthorized(EXPIRED_RESET)
+  }
+
+  await consumeOtp(record, otp)
+
+  const sameAsOld = await verifyPassword(password, user.passwordHash)
+  if (sameAsOld) {
+    throw ApiError.badRequest('New password must be different from the current one')
+  }
+
+  await sequelize.transaction(async function (transaction) {
+    user.passwordHash = await hashPassword(password)
+    user.failedLoginAttempts = 0
+    user.lockedUntil = null
+    await user.save({ transaction: transaction })
+
+    await RefreshToken.destroy({
+      where: { userId: user.id },
+      transaction: transaction
+    })
+  })
 }
 
 export function logoutAll(userId) {

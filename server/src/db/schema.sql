@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS `users` (
 CREATE TABLE IF NOT EXISTS `otps` (
   `id`          INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `user_id`     INT UNSIGNED NOT NULL,
-  `purpose`     ENUM('register','login') NOT NULL,
+  `purpose`     ENUM('register','login','reset') NOT NULL,
   -- Section 2.3: ties the OTP step of login back to the password step.
   -- Issued by POST /login and required again by POST /verify-login, so the
   -- password check cannot be skipped by asking for an OTP directly.
