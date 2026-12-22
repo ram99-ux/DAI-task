@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { validate } from '../middlewares/validate.js'
-import { authRateLimiter } from '../middlewares/rateLimiter.js'
+import { authRateLimiter, sessionRateLimiter } from '../middlewares/rateLimiter.js'
 import * as authController from '../controllers/auth.controller.js'
 import {
   registerSchema,
@@ -12,13 +12,23 @@ import {
 
 export const authRouter = Router()
 
-authRouter.use(authRateLimiter)
+authRouter.get('/captcha', sessionRateLimiter, authController.captcha)
 
-authRouter.get('/captcha', authController.captcha)
-authRouter.post('/register', validate(registerSchema), authController.register)
-authRouter.post('/verify-email', validate(verifyEmailSchema), authController.verifyEmail)
-authRouter.post('/resend-otp', validate(resendOtpSchema), authController.resendOtp)
-authRouter.post('/login', validate(loginSchema), authController.login)
-authRouter.post('/verify-login', validate(verifyLoginSchema), authController.verifyLogin)
-authRouter.post('/refresh', authController.refresh)
-authRouter.post('/logout', authController.logout)
+authRouter.post('/register', authRateLimiter, validate(registerSchema), authController.register)
+authRouter.post(
+  '/verify-email',
+  authRateLimiter,
+  validate(verifyEmailSchema),
+  authController.verifyEmail
+)
+authRouter.post('/resend-otp', authRateLimiter, validate(resendOtpSchema), authController.resendOtp)
+authRouter.post('/login', authRateLimiter, validate(loginSchema), authController.login)
+authRouter.post(
+  '/verify-login',
+  authRateLimiter,
+  validate(verifyLoginSchema),
+  authController.verifyLogin
+)
+
+authRouter.post('/refresh', sessionRateLimiter, authController.refresh)
+authRouter.post('/logout', sessionRateLimiter, authController.logout)
