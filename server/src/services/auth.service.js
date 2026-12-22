@@ -342,10 +342,19 @@ export async function refresh(presentedToken) {
   }
 
   const newRefreshToken = generateRefreshToken()
+  let claimed = false
 
   await sequelize.transaction(async function (transaction) {
-    stored.revokedAt = new Date()
-    await stored.save({ transaction: transaction })
+    const [affected] = await RefreshToken.update(
+      { revokedAt: new Date() },
+      { where: { id: stored.id, revokedAt: null }, transaction: transaction }
+    )
+
+    if (affected === 0) {
+      return
+    }
+
+    claimed = true
 
     await RefreshToken.create(
       {
@@ -356,6 +365,11 @@ export async function refresh(presentedToken) {
       { transaction: transaction }
     )
   })
+
+  if (!claimed) {
+    await revokeAllSessions(stored.userId)
+    throw ApiError.unauthorized('Refresh token reuse detected. All sessions revoked.')
+  }
 
   return {
     user: user,
