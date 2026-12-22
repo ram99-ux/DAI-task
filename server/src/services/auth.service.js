@@ -2,7 +2,13 @@ import { Op } from 'sequelize'
 import { env } from '../config/env.js'
 import { ApiError } from '../utils/ApiError.js'
 import { hashPassword, verifyPassword } from '../utils/password.js'
-import { generateOtpCode, hashOtpCode, verifyOtpCode, otpExpiryDate } from '../utils/otp.js'
+import {
+  generateOtpCode,
+  generateChallengeId,
+  hashOtpCode,
+  verifyOtpCode,
+  otpExpiryDate
+} from '../utils/otp.js'
 import {
   signAccessToken,
   generateRefreshToken,
@@ -14,9 +20,11 @@ import { sendRegistrationOtp, sendLoginOtp } from './mail.service.js'
 
 const INVALID_CREDENTIALS = 'Invalid email or password'
 
+const EXPIRED_CHALLENGE = 'Login session has expired. Please log in again.'
+
 const DUMMY_HASH = '$2b$12$C6UzMDM.H6dfI/f/IKcEe.6gGqV6qQ1QmLQ8Z6S2YQ1v5cJ9r5Z0a'
 
-async function issueOtp(user, purpose) {
+async function issueOtp(user, purpose, existingChallengeId) {
   await Otp.update(
     { consumedAt: new Date() },
     { where: { userId: user.id, purpose: purpose, consumedAt: null } }
@@ -24,15 +32,21 @@ async function issueOtp(user, purpose) {
 
   const code = generateOtpCode()
 
+  let challengeId = existingChallengeId
+  if (!challengeId) {
+    challengeId = generateChallengeId()
+  }
+
   await Otp.create({
     userId: user.id,
     purpose: purpose,
+    challengeId: challengeId,
     codeHash: await hashOtpCode(code),
     expiresAt: otpExpiryDate(),
     attempts: 0
   })
 
-  return code
+  return { code: code, challengeId: challengeId }
 }
 
 async function deliverOtp(user, purpose, code) {
@@ -43,12 +57,25 @@ async function deliverOtp(user, purpose, code) {
   }
 }
 
-async function consumeOtp(user, purpose, code) {
-  const otp = await Otp.findOne({
-    where: { userId: user.id, purpose: purpose, consumedAt: null },
+function findActiveOtp(userId, purpose) {
+  return Otp.findOne({
+    where: { userId: userId, purpose: purpose, consumedAt: null },
     order: [['createdAt', 'DESC']]
   })
+}
 
+function findActiveLoginOtp(challengeId) {
+  return Otp.findOne({
+    where: {
+      challengeId: challengeId,
+      purpose: OTP_PURPOSE.LOGIN,
+      consumedAt: null
+    },
+    order: [['createdAt', 'DESC']]
+  })
+}
+
+async function consumeOtp(otp, code) {
   if (!otp) {
     throw ApiError.badRequest('No active code. Please request a new one.')
   }
@@ -135,8 +162,8 @@ export async function register({ name, email, password }) {
     isVerified: false
   })
 
-  const code = await issueOtp(user, OTP_PURPOSE.REGISTER)
-  await deliverOtp(user, OTP_PURPOSE.REGISTER, code)
+  const issued = await issueOtp(user, OTP_PURPOSE.REGISTER)
+  await deliverOtp(user, OTP_PURPOSE.REGISTER, issued.code)
 
   return { email: user.email }
 }
@@ -151,23 +178,53 @@ export async function verifyEmail({ email, otp }) {
     throw ApiError.badRequest('Account is already verified')
   }
 
-  await consumeOtp(user, OTP_PURPOSE.REGISTER, otp)
+  const record = await findActiveOtp(user.id, OTP_PURPOSE.REGISTER)
+  await consumeOtp(record, otp)
 
   user.isVerified = true
   await user.save()
 }
 
-export async function resendOtp({ email, purpose }) {
+async function resendRegisterOtp(email) {
   const user = await User.findOne({ where: { email: email } })
 
   if (!user) return
-  if (purpose === OTP_PURPOSE.REGISTER && user.isVerified) return
-  if (purpose === OTP_PURPOSE.LOGIN && !user.isVerified) return
+  if (user.isVerified) return
 
-  await checkResendCooldown(user, purpose)
+  await checkResendCooldown(user, OTP_PURPOSE.REGISTER)
 
-  const code = await issueOtp(user, purpose)
-  await deliverOtp(user, purpose, code)
+  const issued = await issueOtp(user, OTP_PURPOSE.REGISTER)
+  await deliverOtp(user, OTP_PURPOSE.REGISTER, issued.code)
+}
+
+async function resendLoginOtp(challengeId) {
+  const record = await findActiveLoginOtp(challengeId)
+
+  if (!record) {
+    throw ApiError.unauthorized(EXPIRED_CHALLENGE)
+  }
+  if (record.isExpired()) {
+    throw ApiError.unauthorized(EXPIRED_CHALLENGE)
+  }
+
+  const user = await User.findByPk(record.userId)
+
+  if (!user || !user.isVerified) {
+    throw ApiError.unauthorized(EXPIRED_CHALLENGE)
+  }
+
+  await checkResendCooldown(user, OTP_PURPOSE.LOGIN)
+
+  const issued = await issueOtp(user, OTP_PURPOSE.LOGIN, challengeId)
+  await deliverOtp(user, OTP_PURPOSE.LOGIN, issued.code)
+}
+
+export function resendOtp({ email, challengeId, purpose }) {
+  if (purpose === OTP_PURPOSE.LOGIN) {
+    return resendLoginOtp(challengeId)
+  }
+
+  return resendRegisterOtp(email)
 }
 
 export async function login({ email, password }) {
@@ -208,28 +265,34 @@ export async function login({ email, password }) {
   await user.save()
 
   if (!user.isVerified) {
-    const registerCode = await issueOtp(user, OTP_PURPOSE.REGISTER)
-    await deliverOtp(user, OTP_PURPOSE.REGISTER, registerCode)
+    const registerOtp = await issueOtp(user, OTP_PURPOSE.REGISTER)
+    await deliverOtp(user, OTP_PURPOSE.REGISTER, registerOtp.code)
     throw ApiError.forbidden('Account is not verified. A new verification code has been sent.')
   }
 
-  const code = await issueOtp(user, OTP_PURPOSE.LOGIN)
-  await deliverOtp(user, OTP_PURPOSE.LOGIN, code)
+  const issued = await issueOtp(user, OTP_PURPOSE.LOGIN)
+  await deliverOtp(user, OTP_PURPOSE.LOGIN, issued.code)
 
-  return { email: user.email }
+  return { challengeId: issued.challengeId }
 }
 
-export async function verifyLogin({ email, otp }) {
-  const user = await User.findOne({ where: { email: email } })
+export async function verifyLogin({ challengeId, otp }) {
+  const record = await findActiveLoginOtp(challengeId)
+
+  if (!record) {
+    throw ApiError.unauthorized(EXPIRED_CHALLENGE)
+  }
+
+  const user = await User.findByPk(record.userId)
 
   if (!user || !user.isVerified) {
-    throw ApiError.unauthorized(INVALID_CREDENTIALS)
+    throw ApiError.unauthorized(EXPIRED_CHALLENGE)
   }
   if (user.isLocked()) {
     throw ApiError.tooManyRequests('Account is temporarily locked')
   }
 
-  await consumeOtp(user, OTP_PURPOSE.LOGIN, otp)
+  await consumeOtp(record, otp)
 
   const session = await startSession(user)
 

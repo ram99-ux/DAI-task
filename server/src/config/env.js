@@ -38,6 +38,7 @@ export const env = {
   isProduction: process.env.NODE_ENV === 'production',
   port: num('PORT', 5000),
   clientOrigin: text('CLIENT_ORIGIN', 'http://localhost:5173'),
+  trustProxy: bool('TRUST_PROXY', false),
 
   db: {
     host: text('DB_HOST', '127.0.0.1'),

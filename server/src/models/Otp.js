@@ -28,6 +28,11 @@ Otp.init(
       type: DataTypes.ENUM('register', 'login'),
       allowNull: false
     },
+    challengeId: {
+      type: DataTypes.STRING(64),
+      allowNull: false,
+      field: 'challenge_id'
+    },
     codeHash: {
       type: DataTypes.STRING(255),
       allowNull: false,
